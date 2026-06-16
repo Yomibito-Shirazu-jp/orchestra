@@ -32,6 +32,8 @@ export function NewProjectDialog({
   const [inScope, setInScope] = useState("")
   const [outScope, setOutScope] = useState("")
   const [dod, setDod] = useState("")
+  const [scopeMd, setScopeMd] = useState("")
+  const [busy, setBusy] = useState(false)
 
   const toggle = (id: string) =>
     setSelected((prev) =>
@@ -45,6 +47,7 @@ export function NewProjectDialog({
     setInScope("")
     setOutScope("")
     setDod("")
+    setScopeMd("")
   }
 
   const toList = (s: string) =>
@@ -53,21 +56,27 @@ export function NewProjectDialog({
       .map((l) => l.trim())
       .filter(Boolean)
 
-  const submit = () => {
-    if (!name.trim() || !goal.trim() || selected.length === 0) return
-    const id = createProject({
-      name: name.trim(),
-      goal: goal.trim(),
-      agentIds: selected,
-      scope: {
-        inScope: toList(inScope),
-        outOfScope: toList(outScope),
-        definitionOfDone: toList(dod),
-      },
-    })
-    reset()
-    setOpen(false)
-    onCreated?.(id)
+  const submit = async () => {
+    if (!name.trim() || !goal.trim() || selected.length === 0 || busy) return
+    setBusy(true)
+    try {
+      const id = await createProject({
+        name: name.trim(),
+        goal: goal.trim(),
+        agentIds: selected,
+        scope: {
+          inScope: toList(inScope),
+          outOfScope: toList(outScope),
+          definitionOfDone: toList(dod),
+          scopeMd: scopeMd.trim(),
+        },
+      })
+      reset()
+      setOpen(false)
+      if (id) onCreated?.(id)
+    } finally {
+      setBusy(false)
+    }
   }
 
   return (
@@ -155,6 +164,17 @@ export function NewProjectDialog({
                 rows={2}
               />
             </div>
+            <div className="mt-3 space-y-1.5">
+              <Label htmlFor="np-md">Scope brief (markdown)</Label>
+              <Textarea
+                id="np-md"
+                value={scopeMd}
+                onChange={(e) => setScopeMd(e.target.value)}
+                placeholder={"Full requirements doc agents read via the API to stay in scope"}
+                rows={3}
+                className="font-mono text-xs"
+              />
+            </div>
           </div>
 
           <div className="space-y-2">
@@ -193,9 +213,9 @@ export function NewProjectDialog({
         <DialogFooter>
           <Button
             onClick={submit}
-            disabled={!name.trim() || !goal.trim() || selected.length === 0}
+            disabled={!name.trim() || !goal.trim() || selected.length === 0 || busy}
           >
-            Create project
+            {busy ? "Creating…" : "Create project"}
           </Button>
         </DialogFooter>
       </DialogContent>

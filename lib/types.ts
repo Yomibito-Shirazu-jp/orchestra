@@ -60,6 +60,18 @@ export interface ProjectScope {
   inScope: string[]
   outOfScope: string[]
   definitionOfDone: string[]
+  /** Full markdown brief / requirements doc agents read to stay in scope */
+  scopeMd: string
+}
+
+export interface AgentKey {
+  id: string
+  agentId: string
+  keyPrefix: string
+  label: string
+  revoked: boolean
+  lastUsedAt: number | null
+  createdAt: number
 }
 
 export interface Project {
