@@ -170,7 +170,9 @@ function CouncilCard({ sessionId }: { sessionId: string }) {
               <div className="flex flex-wrap gap-2">
                 <Select value={argAgent} onValueChange={(v) => setArgAgent(v ?? "")}>
                   <SelectTrigger className="w-36">
-                    <SelectValue placeholder="As agent" />
+                    <SelectValue placeholder="As agent">
+                      {(v) => participants.find((a) => a.id === v)?.name ?? "As agent"}
+                    </SelectValue>
                   </SelectTrigger>
                   <SelectContent>
                     {participants.map((a) => (
@@ -184,8 +186,8 @@ function CouncilCard({ sessionId }: { sessionId: string }) {
                   value={argStance}
                   onValueChange={(v) => setArgStance(v as CouncilArgument["stance"])}
                 >
-                  <SelectTrigger className="w-32">
-                    <SelectValue />
+                  <SelectTrigger className="w-32 capitalize">
+                    <SelectValue>{(v) => String(v)}</SelectValue>
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="for">For</SelectItem>

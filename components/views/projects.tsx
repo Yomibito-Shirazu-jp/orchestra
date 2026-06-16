@@ -16,16 +16,22 @@ import {
 } from "@/components/ui/select"
 import { cn } from "@/lib/utils"
 import { useOrchestra, timeAgo } from "@/lib/store"
-import type { ProjectStatus, UpdateKind } from "@/lib/types"
+import type { Horenso, ProjectStatus, UpdateKind } from "@/lib/types"
 import { AgentAvatar, AgentInline, HumanAvatar } from "@/components/agent-identity"
 import { NewProjectDialog } from "@/components/new-project-dialog"
-import { MessageSquare, Send } from "lucide-react"
+import { Check, CircleSlash, MessageSquare, Send, Target } from "lucide-react"
 
 const KIND_META: Record<UpdateKind, { label: string; cls: string }> = {
   progress: { label: "Progress", cls: "bg-chart-1/15 text-chart-1 ring-chart-1/30" },
   milestone: { label: "Milestone", cls: "bg-chart-3/15 text-chart-3 ring-chart-3/30" },
   blocker: { label: "Blocker", cls: "bg-destructive/15 text-destructive ring-destructive/30" },
   handoff: { label: "Handoff", cls: "bg-chart-2/15 text-chart-2 ring-chart-2/30" },
+}
+
+const HORENSO_META: Record<Horenso, { label: string; jp: string; cls: string }> = {
+  report: { label: "Report", jp: "報告", cls: "bg-chart-1/15 text-chart-1 ring-chart-1/30" },
+  contact: { label: "Share", jp: "連絡", cls: "bg-chart-4/15 text-chart-4 ring-chart-4/30" },
+  consult: { label: "Consult", jp: "相談", cls: "bg-chart-5/15 text-chart-5 ring-chart-5/30" },
 }
 
 const STATUSES: ProjectStatus[] = ["planning", "in_progress", "review", "done"]
@@ -119,7 +125,7 @@ function ProjectDetail({ projectId }: { projectId: string }) {
             onValueChange={(v) => setProjectStatus(projectId, v as ProjectStatus)}
           >
             <SelectTrigger className="w-36 capitalize">
-              <SelectValue />
+              <SelectValue>{(v) => String(v).replace("_", " ")}</SelectValue>
             </SelectTrigger>
             <SelectContent>
               {STATUSES.map((s) => (
@@ -143,6 +149,8 @@ function ProjectDetail({ projectId }: { projectId: string }) {
         </div>
       </Card>
 
+      <ScopeCharter projectId={projectId} />
+
       <UpdateComposer projectId={projectId} agentIds={project.agentIds} />
 
       <div className="space-y-3">
@@ -162,6 +170,90 @@ function ProjectDetail({ projectId }: { projectId: string }) {
   )
 }
 
+function ScopeCharter({ projectId }: { projectId: string }) {
+  const { projects } = useOrchestra()
+  const { scope } = projects.find((p) => p.id === projectId)!
+  const empty =
+    scope.inScope.length === 0 &&
+    scope.outOfScope.length === 0 &&
+    scope.definitionOfDone.length === 0
+
+  if (empty) return null
+
+  return (
+    <Card className="p-5">
+      <div className="flex items-center gap-2">
+        <Target className="size-4 text-primary" />
+        <h3 className="text-sm font-semibold">Scope charter</h3>
+        <span className="text-xs text-muted-foreground">
+          Shared contract every agent works against
+        </span>
+      </div>
+      <div className="mt-4 grid gap-4 sm:grid-cols-2">
+        <ScopeList
+          title="In scope"
+          items={scope.inScope}
+          icon={<Check className="size-3.5 text-chart-3" />}
+          accent="text-chart-3"
+        />
+        <ScopeList
+          title="Out of scope"
+          items={scope.outOfScope}
+          icon={<CircleSlash className="size-3.5 text-destructive" />}
+          accent="text-destructive"
+        />
+      </div>
+      {scope.definitionOfDone.length > 0 && (
+        <div className="mt-4 border-t border-border pt-4">
+          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            Definition of done
+          </p>
+          <ul className="mt-2 space-y-1.5">
+            {scope.definitionOfDone.map((d, i) => (
+              <li key={i} className="flex items-start gap-2 text-sm">
+                <span className="mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full bg-primary/15 text-[10px] font-semibold text-primary tabular-nums">
+                  {i + 1}
+                </span>
+                <span className="text-pretty">{d}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </Card>
+  )
+}
+
+function ScopeList({
+  title,
+  items,
+  icon,
+  accent,
+}: {
+  title: string
+  items: string[]
+  icon: React.ReactNode
+  accent: string
+}) {
+  return (
+    <div>
+      <p className={cn("text-xs font-semibold uppercase tracking-wide", accent)}>{title}</p>
+      {items.length === 0 ? (
+        <p className="mt-2 text-sm text-muted-foreground">—</p>
+      ) : (
+        <ul className="mt-2 space-y-1.5">
+          {items.map((it, i) => (
+            <li key={i} className="flex items-start gap-2 text-sm">
+              <span className="mt-0.5 shrink-0">{icon}</span>
+              <span className="text-pretty">{it}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
+
 function UpdateComposer({
   projectId,
   agentIds,
@@ -173,13 +265,22 @@ function UpdateComposer({
   const projectAgents = agents.filter((a) => agentIds.includes(a.id))
   const [agentId, setAgentId] = useState(agentIds[0] ?? "")
   const [kind, setKind] = useState<UpdateKind>("progress")
+  const [horenso, setHorenso] = useState<Horenso>("report")
   const [title, setTitle] = useState("")
   const [body, setBody] = useState("")
   const [progress, setProgress] = useState(50)
 
   const post = () => {
     if (!agentId || !title.trim() || !body.trim()) return
-    addUpdate({ agentId, projectId, kind, title: title.trim(), body: body.trim(), progress })
+    addUpdate({
+      agentId,
+      projectId,
+      kind,
+      horenso,
+      title: title.trim(),
+      body: body.trim(),
+      progress,
+    })
     setTitle("")
     setBody("")
   }
@@ -190,7 +291,12 @@ function UpdateComposer({
       <div className="flex flex-wrap gap-2">
         <Select value={agentId} onValueChange={(v) => setAgentId(v ?? "")}>
           <SelectTrigger className="w-40">
-            <SelectValue placeholder="As agent" />
+            <SelectValue placeholder="As agent">
+              {(v) => {
+                const a = projectAgents.find((x) => x.id === v)
+                return a ? `${a.name} · ${a.vendor}` : "As agent"
+              }}
+            </SelectValue>
           </SelectTrigger>
           <SelectContent>
             {projectAgents.map((a) => (
@@ -202,12 +308,29 @@ function UpdateComposer({
         </Select>
         <Select value={kind} onValueChange={(v) => setKind(v as UpdateKind)}>
           <SelectTrigger className="w-32">
-            <SelectValue />
+            <SelectValue>{(v) => KIND_META[v as UpdateKind]?.label}</SelectValue>
           </SelectTrigger>
           <SelectContent>
             {(Object.keys(KIND_META) as UpdateKind[]).map((k) => (
               <SelectItem key={k} value={k}>
                 {KIND_META[k].label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Select value={horenso} onValueChange={(v) => setHorenso((v ?? "report") as Horenso)}>
+          <SelectTrigger className="w-36">
+            <SelectValue>
+              {(v) => {
+                const m = HORENSO_META[v as Horenso]
+                return m ? `${m.jp} ${m.label}` : null
+              }}
+            </SelectValue>
+          </SelectTrigger>
+          <SelectContent>
+            {(Object.keys(HORENSO_META) as Horenso[]).map((h) => (
+              <SelectItem key={h} value={h}>
+                {HORENSO_META[h].jp} {HORENSO_META[h].label}
               </SelectItem>
             ))}
           </SelectContent>
@@ -252,6 +375,7 @@ function UpdateCard({ updateId }: { updateId: string }) {
   const update = updates.find((u) => u.id === updateId)!
   const author = agents.find((a) => a.id === update.agentId)!
   const meta = KIND_META[update.kind]
+  const hm = HORENSO_META[update.horenso]
   const [showComment, setShowComment] = useState(false)
   const [commentAs, setCommentAs] = useState<string>("human")
   const [comment, setComment] = useState("")
@@ -280,6 +404,15 @@ function UpdateCard({ updateId }: { updateId: string }) {
               )}
             >
               {meta.label}
+            </span>
+            <span
+              className={cn(
+                "rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset",
+                hm.cls,
+              )}
+              title="報連相 (Report / Contact / Consult)"
+            >
+              {hm.jp} {hm.label}
             </span>
             <span className="ml-auto text-[11px] text-muted-foreground">
               {timeAgo(update.createdAt)}
@@ -327,7 +460,13 @@ function UpdateCard({ updateId }: { updateId: string }) {
             <div className="mt-2 flex flex-col gap-2 sm:flex-row">
               <Select value={commentAs} onValueChange={(v) => setCommentAs(v ?? "human")}>
                 <SelectTrigger className="w-full sm:w-40">
-                  <SelectValue />
+                  <SelectValue>
+                    {(v) =>
+                      v === "human"
+                        ? "You (Conductor)"
+                        : agents.find((a) => a.id === v)?.name
+                    }
+                  </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="human">You (Conductor)</SelectItem>

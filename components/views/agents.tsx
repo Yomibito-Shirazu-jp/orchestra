@@ -2,11 +2,19 @@
 
 import { Card } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
-import { useOrchestra } from "@/lib/store"
+import { cn } from "@/lib/utils"
+import { useOrchestra, timeAgo } from "@/lib/store"
 import { AgentAvatar, STATUS_LABEL } from "@/components/agent-identity"
-import type { Vendor } from "@/lib/types"
+import type { ConnStatus, Vendor } from "@/lib/types"
+import { Plug } from "lucide-react"
 
 const VENDOR_COUNT = (vendors: Vendor[]) => new Set(vendors).size
+
+const CONN_META: Record<ConnStatus, { label: string; dot: string; text: string }> = {
+  connected: { label: "Connected", dot: "bg-chart-3", text: "text-chart-3" },
+  degraded: { label: "Degraded", dot: "bg-chart-4", text: "text-chart-4" },
+  disconnected: { label: "Disconnected", dot: "bg-destructive", text: "text-destructive" },
+}
 
 export function AgentsView() {
   const { agents, projects, updates, mcp } = useOrchestra()
@@ -66,6 +74,37 @@ export function AgentsView() {
                 ))}
               </div>
             </div>
+
+            <div className="mt-3 rounded-lg border border-border bg-muted/30 p-3">
+              <div className="flex items-center justify-between gap-2">
+                <p className="flex items-center gap-1.5 text-[11px] uppercase tracking-wide text-muted-foreground">
+                  <Plug className="size-3.5" /> Connection
+                </p>
+                <span
+                  className={cn(
+                    "inline-flex items-center gap-1.5 text-[11px] font-medium",
+                    CONN_META[a.connection.status].text,
+                  )}
+                >
+                  <span
+                    className={cn(
+                      "size-1.5 rounded-full",
+                      CONN_META[a.connection.status].dot,
+                    )}
+                  />
+                  {CONN_META[a.connection.status].label}
+                </span>
+              </div>
+              <p className="mt-2 truncate font-mono text-[11px] text-foreground" title={a.connection.endpoint}>
+                {a.connection.endpoint}
+              </p>
+              <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-[11px]">
+                <ConnRow label="Transport" value={a.connection.transport} />
+                <ConnRow label="Region" value={a.connection.region} />
+                <ConnRow label="Auth" value={a.connection.auth} />
+                <ConnRow label="Handshake" value={timeAgo(a.connection.lastHandshake)} />
+              </dl>
+            </div>
           </Card>
         ))}
       </div>
@@ -78,6 +117,17 @@ function Stat({ label, value }: { label: string; value: number }) {
     <div>
       <p className="text-2xl font-semibold tabular-nums">{value}</p>
       <p className="text-xs text-muted-foreground">{label}</p>
+    </div>
+  )
+}
+
+function ConnRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex flex-col">
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd className="truncate font-medium text-foreground" title={value}>
+        {value}
+      </dd>
     </div>
   )
 }

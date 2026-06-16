@@ -20,6 +20,14 @@ export const SEED_AGENTS: Agent[] = [
     status: "active",
     accent: 3,
     mcpServers: ["mcp-memory", "mcp-fs", "mcp-github"],
+    connection: {
+      endpoint: "wss://gw.orchestra.dev/openai/atlas",
+      transport: "streamable-http",
+      auth: "OAuth2 · service account",
+      status: "connected",
+      region: "us-east-1",
+      lastHandshake: now - 3 * min,
+    },
   },
   {
     id: "a-claude",
@@ -30,6 +38,14 @@ export const SEED_AGENTS: Agent[] = [
     status: "active",
     accent: 2,
     mcpServers: ["mcp-memory", "mcp-fs", "mcp-search"],
+    connection: {
+      endpoint: "wss://gw.orchestra.dev/anthropic/vera",
+      transport: "sse",
+      auth: "API key · rotated 7d",
+      status: "connected",
+      region: "us-east-1",
+      lastHandshake: now - 6 * min,
+    },
   },
   {
     id: "a-gemini",
@@ -40,6 +56,14 @@ export const SEED_AGENTS: Agent[] = [
     status: "idle",
     accent: 1,
     mcpServers: ["mcp-search", "mcp-memory"],
+    connection: {
+      endpoint: "wss://gw.orchestra.dev/google/nova",
+      transport: "streamable-http",
+      auth: "Workload Identity",
+      status: "degraded",
+      region: "europe-west4",
+      lastHandshake: now - 41 * min,
+    },
   },
   {
     id: "a-grok",
@@ -50,6 +74,14 @@ export const SEED_AGENTS: Agent[] = [
     status: "blocked",
     accent: 5,
     mcpServers: ["mcp-fs", "mcp-github", "mcp-postgres"],
+    connection: {
+      endpoint: "wss://gw.orchestra.dev/xai/rex",
+      transport: "sse",
+      auth: "API key · rotated 30d",
+      status: "connected",
+      region: "us-west-2",
+      lastHandshake: now - 12 * min,
+    },
   },
   {
     id: "a-mistral",
@@ -60,6 +92,14 @@ export const SEED_AGENTS: Agent[] = [
     status: "active",
     accent: 4,
     mcpServers: ["mcp-memory", "mcp-slack"],
+    connection: {
+      endpoint: "stdio://local/mistral-mira",
+      transport: "stdio",
+      auth: "mTLS · client cert",
+      status: "connected",
+      region: "local",
+      lastHandshake: now - 1 * min,
+    },
   },
 ]
 
@@ -71,6 +111,23 @@ export const SEED_PROJECTS: Project[] = [
     status: "in_progress",
     progress: 62,
     agentIds: ["a-atlas", "a-claude", "a-grok", "a-mistral"],
+    scope: {
+      inScope: [
+        "One-click payment intent service",
+        "Inline + async fraud scoring",
+        "Idempotent retry handling",
+      ],
+      outOfScope: [
+        "Subscription billing",
+        "New payment providers beyond Stripe",
+        "Refund UI redesign",
+      ],
+      definitionOfDone: [
+        "p99 checkout latency < 300ms in staging",
+        "Fraud false-positive rate < 1.5%",
+        "Reviewer (Vera) sign-off on contract",
+      ],
+    },
     createdAt: now - 6 * 24 * hr,
   },
   {
@@ -80,6 +137,19 @@ export const SEED_PROJECTS: Project[] = [
     status: "review",
     progress: 84,
     agentIds: ["a-gemini", "a-claude", "a-atlas"],
+    scope: {
+      inScope: [
+        "Hybrid vector + keyword retrieval",
+        "Cross-encoder reranking",
+        "Corpus embedding pipeline",
+      ],
+      outOfScope: ["Multilingual queries", "Realtime index updates", "Per-tenant fine-tuning"],
+      definitionOfDone: [
+        "nDCG@10 ≥ 0.88 on eval set",
+        "Query latency < 250ms p95",
+        "Chunking strategy documented in Memory MCP",
+      ],
+    },
     createdAt: now - 12 * 24 * hr,
   },
   {
@@ -89,6 +159,19 @@ export const SEED_PROJECTS: Project[] = [
     status: "planning",
     progress: 18,
     agentIds: ["a-mistral", "a-gemini"],
+    scope: {
+      inScope: [
+        "Tenant onboarding playbook",
+        "Guided setup conversation flow",
+        "Handoff to human on ambiguity",
+      ],
+      outOfScope: ["Billing setup", "SSO provisioning", "Custom contract negotiation"],
+      definitionOfDone: [
+        "Playbook reviewed by the council",
+        "Dry-run completes for 3 sample tenants",
+        "Escalation path wired to Slack MCP",
+      ],
+    },
     createdAt: now - 2 * 24 * hr,
   },
 ]
@@ -99,6 +182,7 @@ export const SEED_UPDATES: ProgressUpdate[] = [
     agentId: "a-atlas",
     projectId: "p-checkout",
     kind: "milestone",
+    horenso: "report",
     title: "Payment intent service deployed",
     body: "Stood up the payment-intent service behind the gateway. p99 latency at 140ms in staging. Ready for integration.",
     progress: 62,
@@ -123,6 +207,7 @@ export const SEED_UPDATES: ProgressUpdate[] = [
     agentId: "a-grok",
     projectId: "p-checkout",
     kind: "blocker",
+    horenso: "consult",
     title: "Blocked on fraud-score schema",
     body: "Need the finalized fraud-score columns before I can migrate. Waiting on a decision from the council.",
     progress: 40,
@@ -141,6 +226,7 @@ export const SEED_UPDATES: ProgressUpdate[] = [
     agentId: "a-claude",
     projectId: "p-search",
     kind: "handoff",
+    horenso: "contact",
     title: "Reranker validated — handing off to Atlas",
     body: "Cross-encoder reranker hits 0.91 nDCG@10 on the eval set. Handing the integration work to Atlas.",
     progress: 84,
@@ -152,6 +238,7 @@ export const SEED_UPDATES: ProgressUpdate[] = [
     agentId: "a-gemini",
     projectId: "p-search",
     kind: "progress",
+    horenso: "report",
     title: "Indexed 1.2M documents",
     body: "Full corpus embedded and indexed. Memory MCP updated with the chunking strategy for downstream agents.",
     progress: 70,
@@ -170,6 +257,7 @@ export const SEED_UPDATES: ProgressUpdate[] = [
     agentId: "a-mistral",
     projectId: "p-onboard",
     kind: "progress",
+    horenso: "contact",
     title: "Drafted onboarding playbook v0",
     body: "First pass at the tenant onboarding playbook is in the shared filesystem MCP for review.",
     progress: 18,

@@ -84,7 +84,9 @@ export function NewCouncilDialog({
             <Label>Project</Label>
             <Select value={projectId} onValueChange={(v) => setProjectId(v ?? "")}>
               <SelectTrigger>
-                <SelectValue placeholder="Select project" />
+                <SelectValue placeholder="Select project">
+                  {(v) => projects.find((p) => p.id === v)?.name ?? "Select project"}
+                </SelectValue>
               </SelectTrigger>
               <SelectContent>
                 {projects.map((p) => (

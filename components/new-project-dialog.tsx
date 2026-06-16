@@ -29,6 +29,9 @@ export function NewProjectDialog({
   const [name, setName] = useState("")
   const [goal, setGoal] = useState("")
   const [selected, setSelected] = useState<string[]>([])
+  const [inScope, setInScope] = useState("")
+  const [outScope, setOutScope] = useState("")
+  const [dod, setDod] = useState("")
 
   const toggle = (id: string) =>
     setSelected((prev) =>
@@ -39,11 +42,29 @@ export function NewProjectDialog({
     setName("")
     setGoal("")
     setSelected([])
+    setInScope("")
+    setOutScope("")
+    setDod("")
   }
+
+  const toList = (s: string) =>
+    s
+      .split("\n")
+      .map((l) => l.trim())
+      .filter(Boolean)
 
   const submit = () => {
     if (!name.trim() || !goal.trim() || selected.length === 0) return
-    const id = createProject({ name: name.trim(), goal: goal.trim(), agentIds: selected })
+    const id = createProject({
+      name: name.trim(),
+      goal: goal.trim(),
+      agentIds: selected,
+      scope: {
+        inScope: toList(inScope),
+        outOfScope: toList(outScope),
+        definitionOfDone: toList(dod),
+      },
+    })
     reset()
     setOpen(false)
     onCreated?.(id)
@@ -94,6 +115,48 @@ export function NewProjectDialog({
               rows={3}
             />
           </div>
+          <div className="rounded-lg border border-border bg-muted/30 p-3">
+            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              Scope charter — keeps agents aligned
+            </p>
+            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="np-in" className="text-chart-3">
+                  In scope
+                </Label>
+                <Textarea
+                  id="np-in"
+                  value={inScope}
+                  onChange={(e) => setInScope(e.target.value)}
+                  placeholder={"One item per line"}
+                  rows={3}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="np-out" className="text-destructive">
+                  Out of scope
+                </Label>
+                <Textarea
+                  id="np-out"
+                  value={outScope}
+                  onChange={(e) => setOutScope(e.target.value)}
+                  placeholder={"One item per line"}
+                  rows={3}
+                />
+              </div>
+            </div>
+            <div className="mt-3 space-y-1.5">
+              <Label htmlFor="np-dod">Definition of done</Label>
+              <Textarea
+                id="np-dod"
+                value={dod}
+                onChange={(e) => setDod(e.target.value)}
+                placeholder={"Measurable completion criteria, one per line"}
+                rows={2}
+              />
+            </div>
+          </div>
+
           <div className="space-y-2">
             <Label>Assign agents</Label>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">

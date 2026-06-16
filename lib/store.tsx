@@ -19,9 +19,11 @@ import type {
   Agent,
   CouncilArgument,
   CouncilSession,
+  Horenso,
   McpServer,
   ProgressUpdate,
   Project,
+  ProjectScope,
   ProjectStatus,
   UpdateKind,
   Vote,
@@ -36,13 +38,19 @@ interface OrchestraState {
   councils: CouncilSession[]
   mcp: McpServer[]
 
-  createProject: (input: { name: string; goal: string; agentIds: string[] }) => string
+  createProject: (input: {
+    name: string
+    goal: string
+    agentIds: string[]
+    scope: ProjectScope
+  }) => string
   setProjectStatus: (projectId: string, status: ProjectStatus) => void
 
   addUpdate: (input: {
     agentId: string
     projectId: string
     kind: UpdateKind
+    horenso: Horenso
     title: string
     body: string
     progress: number
@@ -83,6 +91,7 @@ export function OrchestraProvider({ children }: { children: ReactNode }) {
         status: "planning",
         progress: 0,
         agentIds: input.agentIds,
+        scope: input.scope,
         createdAt: Date.now(),
       },
       ...prev,
