@@ -1,16 +1,26 @@
-export default function Home() {
+"use client"
+
+import { useState } from "react"
+import { OrchestraProvider } from "@/lib/store"
+import { AppShell, type ViewId } from "@/components/app-shell"
+import { OverviewView } from "@/components/views/overview"
+import { ProjectsView } from "@/components/views/projects"
+import { CouncilView } from "@/components/views/council"
+import { AgentsView } from "@/components/views/agents"
+import { McpView } from "@/components/views/mcp"
+
+export default function Page() {
+  const [view, setView] = useState<ViewId>("overview")
+
   return (
-    <div className="flex min-h-screen items-center justify-center font-sans">
-      <main className="flex w-full max-w-3xl flex-col items-center gap-8 px-6 py-16 text-center sm:items-start sm:text-left">
-        <div className="flex flex-col gap-4">
-          <h1 className="text-4xl font-bold tracking-tight">
-            Orchestra
-          </h1>
-          <p className="max-w-md text-lg text-muted-foreground">
-            To get started, send a prompt or modify this page directly.
-          </p>
-        </div>
-      </main>
-    </div>
-  );
+    <OrchestraProvider>
+      <AppShell view={view} onViewChange={setView}>
+        {view === "overview" && <OverviewView onNavigate={setView} />}
+        {view === "projects" && <ProjectsView />}
+        {view === "council" && <CouncilView />}
+        {view === "agents" && <AgentsView />}
+        {view === "mcp" && <McpView />}
+      </AppShell>
+    </OrchestraProvider>
+  )
 }
