@@ -46,12 +46,23 @@ export function NewCouncilDialog({
     setSelected([])
   }
 
-  const submit = () => {
-    if (!question.trim() || !projectId || selected.length < 2) return
-    const id = createCouncil({ projectId, question: question.trim(), participantIds: selected })
-    reset()
-    setOpen(false)
-    onCreated?.(id)
+  const [busy, setBusy] = useState(false)
+
+  const submit = async () => {
+    if (!question.trim() || !projectId || selected.length < 2 || busy) return
+    setBusy(true)
+    try {
+      const id = await createCouncil({
+        projectId,
+        question: question.trim(),
+        participantIds: selected,
+      })
+      reset()
+      setOpen(false)
+      if (id) onCreated?.(id)
+    } finally {
+      setBusy(false)
+    }
   }
 
   return (
@@ -134,9 +145,9 @@ export function NewCouncilDialog({
         <DialogFooter>
           <Button
             onClick={submit}
-            disabled={!question.trim() || !projectId || selected.length < 2}
+            disabled={!question.trim() || !projectId || selected.length < 2 || busy}
           >
-            Open session
+            {busy ? "Opening…" : "Open session"}
           </Button>
         </DialogFooter>
       </DialogContent>

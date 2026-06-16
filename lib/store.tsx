@@ -1,20 +1,7 @@
 "use client"
 
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useMemo,
-  useState,
-  type ReactNode,
-} from "react"
-import {
-  SEED_AGENTS,
-  SEED_COUNCIL,
-  SEED_MCP,
-  SEED_PROJECTS,
-  SEED_UPDATES,
-} from "./seed"
+import { createContext, useCallback, useContext, useMemo, type ReactNode } from "react"
+import useSWR from "swr"
 import type {
   Agent,
   CouncilArgument,
@@ -29,22 +16,39 @@ import type {
   Vote,
 } from "./types"
 
-const uid = () => Math.random().toString(36).slice(2, 10)
-
-interface OrchestraState {
+interface Snapshot {
   agents: Agent[]
   projects: Project[]
   updates: ProgressUpdate[]
   councils: CouncilSession[]
   mcp: McpServer[]
+}
+
+const EMPTY: Snapshot = { agents: [], projects: [], updates: [], councils: [], mcp: [] }
+
+const fetcher = (url: string) => fetch(url).then((r) => r.json())
+
+async function rpc(action: string, payload: Record<string, unknown>) {
+  const res = await fetch("/api/conductor", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ action, payload }),
+  })
+  if (!res.ok) throw new Error(`Action ${action} failed`)
+  return res.json()
+}
+
+interface OrchestraState extends Snapshot {
+  loading: boolean
+  refresh: () => void
 
   createProject: (input: {
     name: string
     goal: string
     agentIds: string[]
     scope: ProjectScope
-  }) => string
-  setProjectStatus: (projectId: string, status: ProjectStatus) => void
+  }) => Promise<string>
+  setProjectStatus: (projectId: string, status: ProjectStatus) => Promise<void>
 
   addUpdate: (input: {
     agentId: string
@@ -54,178 +58,135 @@ interface OrchestraState {
     title: string
     body: string
     progress: number
-  }) => void
-  addComment: (updateId: string, authorId: string, body: string) => void
+  }) => Promise<void>
+  addComment: (updateId: string, authorId: string, body: string) => Promise<void>
 
   createCouncil: (input: {
     projectId: string
     question: string
     participantIds: string[]
-  }) => string
+  }) => Promise<string>
   addArgument: (
     sessionId: string,
     arg: { agentId: string; stance: CouncilArgument["stance"]; body: string },
-  ) => void
-  castVote: (sessionId: string, agentId: string, vote: Vote) => void
-  decideCouncil: (sessionId: string, decision: string) => void
+  ) => Promise<void>
+  castVote: (sessionId: string, agentId: string, vote: Vote) => Promise<void>
+  decideCouncil: (sessionId: string, decision: string) => Promise<void>
 
-  toggleMcp: (id: string) => void
+  toggleMcp: (id: string) => Promise<void>
 }
 
 const Ctx = createContext<OrchestraState | null>(null)
 
 export function OrchestraProvider({ children }: { children: ReactNode }) {
-  const [agents] = useState<Agent[]>(SEED_AGENTS)
-  const [projects, setProjects] = useState<Project[]>(SEED_PROJECTS)
-  const [updates, setUpdates] = useState<ProgressUpdate[]>(SEED_UPDATES)
-  const [councils, setCouncils] = useState<CouncilSession[]>(SEED_COUNCIL)
-  const [mcp, setMcp] = useState<McpServer[]>(SEED_MCP)
+  const { data, isLoading, mutate } = useSWR<Snapshot>("/api/state", fetcher, {
+    refreshInterval: 5000,
+    fallbackData: EMPTY,
+    revalidateOnFocus: true,
+  })
 
-  const createProject = useCallback<OrchestraState["createProject"]>((input) => {
-    const id = `p-${uid()}`
-    setProjects((prev) => [
-      {
-        id,
+  const snap = data ?? EMPTY
+
+  const refresh = useCallback(() => {
+    void mutate()
+  }, [mutate])
+
+  const createProject = useCallback<OrchestraState["createProject"]>(
+    async (input) => {
+      const { project } = await rpc("createProject", {
         name: input.name,
         goal: input.goal,
-        status: "planning",
-        progress: 0,
         agentIds: input.agentIds,
-        scope: input.scope,
-        createdAt: Date.now(),
-      },
-      ...prev,
-    ])
-    return id
-  }, [])
+        inScope: input.scope.inScope,
+        outOfScope: input.scope.outOfScope,
+        definitionOfDone: input.scope.definitionOfDone,
+        scopeMd: input.scope.scopeMd,
+      })
+      await mutate()
+      return project?.id ?? ""
+    },
+    [mutate],
+  )
 
   const setProjectStatus = useCallback<OrchestraState["setProjectStatus"]>(
-    (projectId, status) => {
-      setProjects((prev) =>
-        prev.map((p) => (p.id === projectId ? { ...p, status } : p)),
-      )
+    async (projectId, status) => {
+      await rpc("setProjectStatus", { projectId, status })
+      await mutate()
     },
-    [],
+    [mutate],
   )
 
-  const addUpdate = useCallback<OrchestraState["addUpdate"]>((input) => {
-    const update: ProgressUpdate = {
-      id: `u-${uid()}`,
-      ...input,
-      createdAt: Date.now(),
-      comments: [],
-    }
-    setUpdates((prev) => [update, ...prev])
-    setProjects((prev) =>
-      prev.map((p) =>
-        p.id === input.projectId
-          ? { ...p, progress: Math.max(p.progress, input.progress) }
-          : p,
-      ),
-    )
-  }, [])
+  const addUpdate = useCallback<OrchestraState["addUpdate"]>(
+    async (input) => {
+      await rpc("addUpdate", { ...input })
+      await mutate()
+    },
+    [mutate],
+  )
 
   const addComment = useCallback<OrchestraState["addComment"]>(
-    (updateId, authorId, body) => {
-      setUpdates((prev) =>
-        prev.map((u) =>
-          u.id === updateId
-            ? {
-                ...u,
-                comments: [
-                  ...u.comments,
-                  { id: `c-${uid()}`, authorId, body, createdAt: Date.now() },
-                ],
-              }
-            : u,
-        ),
-      )
+    async (updateId, authorId, body) => {
+      await rpc("addComment", { updateId, authorId, body })
+      await mutate()
     },
-    [],
+    [mutate],
   )
 
-  const createCouncil = useCallback<OrchestraState["createCouncil"]>((input) => {
-    const id = `cs-${uid()}`
-    setCouncils((prev) => [
-      {
-        id,
+  const createCouncil = useCallback<OrchestraState["createCouncil"]>(
+    async (input) => {
+      const { council } = await rpc("createCouncil", {
         projectId: input.projectId,
         question: input.question,
-        status: "deliberating",
-        chair: "human",
-        participantIds: input.participantIds,
-        arguments: [],
-        votes: {},
-        createdAt: Date.now(),
-      },
-      ...prev,
-    ])
-    return id
-  }, [])
+        agentIds: input.participantIds,
+      })
+      await mutate()
+      return council?.id ?? ""
+    },
+    [mutate],
+  )
 
   const addArgument = useCallback<OrchestraState["addArgument"]>(
-    (sessionId, arg) => {
-      setCouncils((prev) =>
-        prev.map((s) =>
-          s.id === sessionId
-            ? {
-                ...s,
-                status: s.status === "decided" ? s.status : "deliberating",
-                arguments: [
-                  ...s.arguments,
-                  { id: `ca-${uid()}`, createdAt: Date.now(), ...arg },
-                ],
-              }
-            : s,
-        ),
-      )
+    async (sessionId, arg) => {
+      await rpc("addArgument", { councilId: sessionId, ...arg })
+      await mutate()
     },
-    [],
+    [mutate],
   )
 
   const castVote = useCallback<OrchestraState["castVote"]>(
-    (sessionId, agentId, vote) => {
-      setCouncils((prev) =>
-        prev.map((s) =>
-          s.id === sessionId
-            ? {
-                ...s,
-                status: s.status === "decided" ? s.status : "voting",
-                votes: { ...s.votes, [agentId]: vote },
-              }
-            : s,
-        ),
-      )
+    async (sessionId, agentId, vote) => {
+      await rpc("castVote", { councilId: sessionId, agentId, choice: vote })
+      await mutate()
     },
-    [],
+    [mutate],
   )
 
   const decideCouncil = useCallback<OrchestraState["decideCouncil"]>(
-    (sessionId, decision) => {
-      setCouncils((prev) =>
-        prev.map((s) =>
-          s.id === sessionId
-            ? { ...s, status: "decided", decision, decidedAt: Date.now() }
-            : s,
-        ),
-      )
+    async (sessionId, decision) => {
+      await rpc("finalizeCouncil", { councilId: sessionId, ruling: decision })
+      await mutate()
     },
-    [],
+    [mutate],
   )
 
-  const toggleMcp = useCallback<OrchestraState["toggleMcp"]>((id) => {
-    setMcp((prev) =>
-      prev.map((m) => (m.id === id ? { ...m, enabled: !m.enabled } : m)),
-    )
-  }, [])
+  const toggleMcp = useCallback<OrchestraState["toggleMcp"]>(
+    async (id) => {
+      const current = snap.mcp.find((m) => m.id === id)
+      await rpc("setMcpEnabled", { mcpId: id, enabled: !current?.enabled })
+      await mutate()
+    },
+    [mutate, snap.mcp],
+  )
 
   const value = useMemo<OrchestraState>(
     () => ({
-      agents,
-      projects,
-      updates,
-      councils,
-      mcp,
+      agents: snap.agents,
+      projects: snap.projects,
+      updates: snap.updates,
+      councils: snap.councils,
+      mcp: snap.mcp,
+      loading: isLoading,
+      refresh,
       createProject,
       setProjectStatus,
       addUpdate,
@@ -237,11 +198,9 @@ export function OrchestraProvider({ children }: { children: ReactNode }) {
       toggleMcp,
     }),
     [
-      agents,
-      projects,
-      updates,
-      councils,
-      mcp,
+      snap,
+      isLoading,
+      refresh,
       createProject,
       setProjectStatus,
       addUpdate,
@@ -274,6 +233,7 @@ export const ACCENT_CLASS: Record<number, { text: string; bg: string; ring: stri
 }
 
 export function timeAgo(ts: number) {
+  if (!ts) return "—"
   const diff = Date.now() - ts
   const m = Math.floor(diff / 60000)
   if (m < 1) return "just now"
